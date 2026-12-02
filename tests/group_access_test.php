@@ -55,8 +55,13 @@ final class group_access_test extends \advanced_testcase {
             'groupmode' => $groupmode]);
         $groupa = $gen->create_group(['courseid' => $this->course->id, 'name' => 'A']);
         $groupb = $gen->create_group(['courseid' => $this->course->id, 'name' => 'B']);
-        foreach (['learnera' => ['student', $groupa], 'learnerb' => ['student', $groupb],
-                'teachera' => ['teacher', $groupa], 'editor' => ['editingteacher', null]] as $key => [$role, $group]) {
+        $members = [
+            'learnera' => ['student', $groupa],
+            'learnerb' => ['student', $groupb],
+            'teachera' => ['teacher', $groupa],
+            'editor' => ['editingteacher', null],
+        ];
+        foreach ($members as $key => [$role, $group]) {
             $this->users[$key] = $gen->create_and_enrol($this->course, $role);
             if ($group) {
                 $gen->create_group_member(['groupid' => $group->id, 'userid' => $this->users[$key]->id]);

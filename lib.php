@@ -46,8 +46,10 @@ function quizaccess_examproctor_pluginfile($course, $cm, $context, $filearea, $a
     $itemid = (int) array_shift($args);
     // The item id is the proctoring event; its learner must be in a group the viewer may see.
     $log = $DB->get_record('quizaccess_examproctor_log', ['id' => $itemid], 'id, quizid, userid');
-    if (!$log || (int) $log->quizid !== (int) $cm->instance
-            || !\quizaccess_examproctor\local\group_access::can_view_user($cm, $context, (int) $log->userid)) {
+    if (!$log || (int) $log->quizid !== (int) $cm->instance) {
+        return false;
+    }
+    if (!\quizaccess_examproctor\local\group_access::can_view_user($cm, $context, (int) $log->userid)) {
         return false;
     }
     $filename = array_pop($args);
