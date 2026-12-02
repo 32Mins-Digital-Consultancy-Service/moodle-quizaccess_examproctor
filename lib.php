@@ -35,6 +35,7 @@
  * @return bool false if the file was not found; otherwise sends the file and exits.
  */
 function quizaccess_examproctor_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
+    global $DB;
     if ($context->contextlevel != CONTEXT_MODULE || $filearea !== 'snapshots') {
         return false;
     }
@@ -43,6 +44,12 @@ function quizaccess_examproctor_pluginfile($course, $cm, $context, $filearea, $a
     require_capability('quizaccess/examproctor:viewreport', $context);
 
     $itemid = (int) array_shift($args);
+    // The item id is the proctoring event; its learner must be in a group the viewer may see.
+    $log = $DB->get_record('quizaccess_examproctor_log', ['id' => $itemid], 'id, quizid, userid');
+    if (!$log || (int) $log->quizid !== (int) $cm->instance
+            || !\quizaccess_examproctor\local\group_access::can_view_user($cm, $context, (int) $log->userid)) {
+        return false;
+    }
     $filename = array_pop($args);
     $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
 

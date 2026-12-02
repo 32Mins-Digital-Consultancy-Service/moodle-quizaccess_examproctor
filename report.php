@@ -25,6 +25,7 @@
 require_once(__DIR__ . '/../../../../config.php');
 
 use quizaccess_examproctor\local\event_registry;
+use quizaccess_examproctor\local\group_access;
 use quizaccess_examproctor\local\helper;
 use quizaccess_examproctor\local\report_data;
 
@@ -67,10 +68,20 @@ $PAGE->set_title(get_string('reporttitle', $p));
 $PAGE->set_heading($course->fullname);
 $PAGE->activityheader->disable();
 
+// Groups: in separate groups mode a viewer without access to all groups sees only their groups' learners.
+$currentgroup = (int) groups_get_activity_group($cm, true);
+$groupsql = group_access::where_sql($cm, $context, 'a.userid', $currentgroup);
+$requireuser = function (int $userid) use ($cm, $context) {
+    if (!group_access::can_view_user($cm, $context, $userid)) {
+        throw new required_capability_exception($context, 'moodle/site:accessallgroups', 'nopermissions', '');
+    }
+};
+
 // Delete the evidence of one attempt (events and images).
 if ($delete) {
     require_capability('quizaccess/examproctor:deleteevidence', $context);
     $attempt = $DB->get_record('quiz_attempts', ['id' => $delete, 'quiz' => $cm->instance], '*', MUST_EXIST);
+    $requireuser((int) $attempt->userid);
     $backurl = new moodle_url('/mod/quiz/accessrule/examproctor/report.php', ['cmid' => $cmid, 'attemptid' => $delete]);
     if ($confirm && confirm_sesskey()) {
         helper::delete_logs($context, 'attemptid = :attemptid', ['attemptid' => $attempt->id]);
@@ -111,9 +122,9 @@ if (in_array($download, ['csv', 'excel', 'ods', 'json'], true)) {
                   FROM {quizaccess_examproctor_log} l
                   JOIN {quiz_attempts} a ON a.id = l.attemptid
                   JOIN {user} u ON u.id = l.userid
-                 WHERE l.quizid = :quizid
+                 WHERE l.quizid = :quizid {$groupsql[0]}
               ORDER BY l.userid, a.attempt, l.timecreated, l.id";
-        $rs = $DB->get_recordset_sql($sql, ['quizid' => $cm->instance]);
+        $rs = $DB->get_recordset_sql($sql, ['quizid' => $cm->instance] + $groupsql[1]);
         $names = [];
         $columns = ['student' => get_string('user', $p), 'email' => get_string('email'),
             'attempt' => get_string('attempt', $p), 'time' => get_string('time', $p), 'event' => get_string('event', $p),
@@ -136,7 +147,7 @@ if (in_array($download, ['csv', 'excel', 'ods', 'json'], true)) {
         });
         $rs->close();
     } else {
-        [$sql, , $params] = report_data::summary_sql((int) $cm->instance, $search, (bool) $flaggedonly);
+        [$sql, , $params] = report_data::summary_sql((int) $cm->instance, $search, (bool) $flaggedonly, 'needs', $groupsql);
         $rows = $DB->get_records_sql($sql, $params);
         $names = helper::names(array_map(fn($r) => $r->userid, $rows));
         $columns = ['student' => get_string('user', $p), 'attempt' => get_string('attempt', $p),
@@ -186,6 +197,7 @@ echo html_writer::tag(
 if ($attemptid) {
     // Detail view: one attempt's timeline.
     $attempt = $DB->get_record('quiz_attempts', ['id' => $attemptid, 'quiz' => $cm->instance], '*', MUST_EXIST);
+    $requireuser((int) $attempt->userid);
     $names = helper::names([$attempt->userid]);
     if (!$page) {
         \quizaccess_examproctor\event\evidence_viewed::create([
@@ -279,6 +291,7 @@ if ($attemptid) {
     }
 } else {
     // Summary view: every attempt, silent ones first.
+    groups_print_activity_menu($cm, $PAGE->url);
     echo html_writer::start_tag('form', ['method' => 'get', 'action' => $PAGE->url->out_omit_querystring(),
         'class' => 'd-flex flex-wrap gap-2 align-items-center mb-3']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'cmid', 'value' => $cmid]);
@@ -307,7 +320,7 @@ if ($attemptid) {
     }
     echo html_writer::div(implode('', $dl), 'mb-2');
 
-    [$sql, $countsql, $params] = report_data::summary_sql((int) $cm->instance, $search, (bool) $flaggedonly, $sort);
+    [$sql, $countsql, $params] = report_data::summary_sql((int) $cm->instance, $search, (bool) $flaggedonly, $sort, $groupsql);
     $perpage = 50;
     $total = $DB->count_records_sql($countsql, $params);
     $rows = $DB->get_records_sql($sql, $params, $page * $perpage, $perpage);

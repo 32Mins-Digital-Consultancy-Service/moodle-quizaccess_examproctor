@@ -34,20 +34,23 @@ class report_data {
      * @param string $search part of the learner's name or email
      * @param bool $flaggedonly only attempts with violations or flags
      * @param string $sort one of SORTS
+     * @param array $groupsql [sql, params] from group_access::where_sql() on a.userid
      * @return array [select sql, count sql, params]
      */
     public static function summary_sql(
         int $quizid,
         string $search = '',
         bool $flaggedonly = false,
-        string $sort = 'needs'
+        string $sort = 'needs',
+        array $groupsql = ['', []]
     ): array {
         global $DB;
 
         $types = array_filter(event_registry::flagged_types(), fn($t) => preg_match('/^[a-z0-9_]{1,30}$/', $t));
         $flagged = "'" . implode("','", $types ?: ['-']) . "'";
         $params = ['quizid' => $quizid];
-        $where = 'a.quiz = :quizid AND a.preview = 0';
+        $where = 'a.quiz = :quizid AND a.preview = 0' . $groupsql[0];
+        $params += $groupsql[1];
         if ($search !== '') {
             $fullname = $DB->sql_fullname('u.firstname', 'u.lastname');
             $where .= ' AND (' . $DB->sql_like($fullname, ':s1', false) . ' OR ' . $DB->sql_like('u.email', ':s2', false) . ')';

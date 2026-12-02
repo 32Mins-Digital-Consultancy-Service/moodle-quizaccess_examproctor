@@ -1,5 +1,12 @@
 # Changes
 
+## 1.3.6 (2026-12-02)
+
+- Security (plugins directory review): the proctoring report, its downloads, the attempt timeline, the delete-evidence
+  action and the webcam images now respect the quiz's group mode. In separate groups mode a viewer without
+  moodle/site:accessallgroups sees only learners in the groups they may access, as in the core quiz reports. The
+  report has the usual group menu. PHPUnit test with a non-editing teacher (tests/group_access_test.php).
+
 ## 1.3.5 (2026-11-23)
 
 - Marked stable (MATURITY_STABLE). No code change from 1.3.4.
